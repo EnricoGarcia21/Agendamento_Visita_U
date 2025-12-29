@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Visualizar e gerenciar agendamentos de visitas da UNOESTE">
+    <meta name="theme-color" content="#1976d2">
+    <link rel="icon" href="https://public-frontend-cos.metadl.com/mgx/img/favicon.png" type="image/png">
+    <title>UNOESTE - Visualizar Agendamentos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+    <!-- Skip Link para Acessibilidade -->
+    <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark" role="navigation" aria-label="Navegação principal">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html" aria-label="UNOESTE - Sistema de Visitas - Página inicial">
+                <i class="bi bi-building" aria-hidden="true"></i>
+                <span>UNOESTE - Visitas</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Alternar menu de navegação">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="index.html">
+                            <i class="bi bi-graph-up" aria-hidden="true"></i>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="agendamento.html">
+                            <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                            <span>Agendar Visita</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="visualizar.html" aria-current="page">
+                            <i class="bi bi-list-ul" aria-hidden="true"></i>
+                            <span>Ver Agendamentos</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <button class="theme-toggle" id="themeToggle" aria-label="Alternar tema claro/escuro" title="Alternar tema">
+                            <i class="bi bi-moon-stars-fill" id="themeIcon" aria-hidden="true"></i>
+                            <span class="sr-only">Modo escuro</span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main id="main-content" class="container mt-4 fade-in">
+        <div class="row mb-4">
+            <div class="col-12">
+                <h1 class="display-5">Visualizar Agendamentos</h1>
+                <p class="text-muted">Gerencie todas as visitas agendadas</p>
+            </div>
+        </div>
+
+        <!-- Filtros e Busca -->
+        <section aria-label="Filtros e busca de agendamentos">
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <form id="formFiltros" role="search">
+                                <div class="row">
+                                    <div class="col-md-3 mb-3">
+                                        <label for="busca" class="form-label">Buscar</label>
+                                        <input type="text" class="form-control" id="busca" 
+                                            placeholder="Nome do visitante ou instrutor"
+                                            aria-label="Buscar por nome do visitante ou instrutor">
+                                    </div>
+                                    <div class="col-md-2 mb-3">
+                                        <label for="filtroTipoVisita" class="form-label">Tipo</label>
+                                        <select class="form-select" id="filtroTipoVisita" aria-label="Filtrar por tipo de visita">
+                                            <option value="">Todos</option>
+                                            <option value="individual">Individual</option>
+                                            <option value="escola">Escola</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2 mb-3">
+                                        <label for="filtroCampusVis" class="form-label">Campus</label>
+                                        <select class="form-select" id="filtroCampusVis" aria-label="Filtrar por campus">
+                                            <option value="">Todos</option>
+                                            <option value="1">Campus 1</option>
+                                            <option value="2">Campus 2</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3 mb-3">
+                                        <label for="filtroStatusVis" class="form-label">Status</label>
+                                        <select class="form-select" id="filtroStatusVis" aria-label="Filtrar por status">
+                                            <option value="">Todos</option>
+                                            <option value="agendado">Agendado</option>
+                                            <option value="concluido">Concluído</option>
+                                            <option value="cancelado">Cancelado</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2 mb-3">
+                                        <label class="form-label">&nbsp;</label>
+                                        <button type="button" class="btn btn-primary w-100" onclick="filtrarAgendamentos()"
+                                            aria-label="Aplicar filtros selecionados">
+                                            <i class="bi bi-funnel" aria-hidden="true"></i>
+                                            <span>Filtrar</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tabela de Agendamentos -->
+        <section aria-label="Lista de agendamentos">
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="card-title mb-0">Lista de Agendamentos</h5>
+                                <span class="badge bg-primary" id="totalAgendamentos" aria-live="polite">0 agendamentos</span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover" role="table" aria-label="Tabela de agendamentos">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Data</th>
+                                            <th scope="col">Horário</th>
+                                            <th scope="col">Visitante</th>
+                                            <th scope="col">Tipo</th>
+                                            <th scope="col">Campus</th>
+                                            <th scope="col">Instrutor</th>
+                                            <th scope="col">Status</th>
+                                            <th scope="col" class="text-center">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tabelaAgendamentos">
+                                        <tr>
+                                            <td colspan="8" class="text-center text-muted">Nenhum agendamento encontrado</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal de Confirmação de Exclusão -->
+    <div class="modal fade" id="modalExcluir" tabindex="-1" aria-labelledby="modalExcluirLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalExcluirLabel">Confirmar Exclusão</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Tem certeza que deseja excluir este agendamento?</p>
+                    <p class="text-muted mb-0" id="infoExclusao"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" onclick="confirmarExclusao()"
+                        aria-label="Confirmar exclusão do agendamento">
+                        <i class="bi bi-trash" aria-hidden="true"></i>
+                        <span>Excluir</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Detalhes -->
+    <div class="modal fade" id="modalDetalhes" tabindex="-1" aria-labelledby="modalDetalhesLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalDetalhesLabel">Detalhes da Visita</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar modal"></button>
+                </div>
+                <div class="modal-body" id="conteudoDetalhes" role="document">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="./js/script.js"></script>
+</body>
+
+</html>
