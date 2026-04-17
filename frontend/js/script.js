@@ -1,8 +1,6 @@
 import { getVisitas, getVisita, createVisita, updateVisita, deleteVisita } from './api/visitasAPI.js';
-
-// ============================================
-// Dark Mode Manager
-// ============================================
+import { mostrarAlertaSeguro } from './ui/alertas.js';
+import { abrirModalPorId, fecharModalPorId } from './ui/modais.js';
 
 class ThemeManager {
     constructor() {
@@ -69,14 +67,10 @@ class ThemeManager {
     }
 }
 
-const themeManager = new ThemeManager();
+new ThemeManager();
 
-
-// ============================================
-// Funções para a página de Dashboard (index.html)
-// ============================================
 if (window.location.pathname.includes('index.html') || window.location.pathname.endsWith('/')) {
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', () => {
         carregarDashboard();
         setupKeyboardNavigation();
     });
@@ -84,10 +78,10 @@ if (window.location.pathname.includes('index.html') || window.location.pathname.
 
 async function carregarDashboard() {
     const anoSelecionado = document.getElementById('filtroAno')?.value || new Date().getFullYear();
-    
+
     try {
         const visitas = await getVisitas();
-        const stats = calcularEstatisticas(visitas, parseInt(anoSelecionado));
+        const stats = calcularEstatisticas(visitas, parseInt(anoSelecionado, 10));
 
         animateValue('totalVisitas', 0, stats.total, 1000);
         animateValue('visitasCampus1', 0, stats.campus1, 1000);
@@ -98,49 +92,44 @@ async function carregarDashboard() {
 
         criarGrafico(stats.porMes);
         carregarUltimasVisitas(visitas);
-
     } catch (error) {
-        console.error("Erro ao carregar dashboard:", error);
-        mostrarAlerta('erro', 'Não foi possível carregar os dados do dashboard.');
+        console.error('Erro ao carregar dashboard:', error);
+        mostrarAlerta('erro', 'Nao foi possivel carregar os dados do dashboard.');
     }
 }
 
 function calcularEstatisticas(visitas, ano) {
-    const visitasAno = visitas.filter(v => {
-        const anoVisita = new Date(v.data).getFullYear();
-        return anoVisita === ano;
-    });
+    const visitasAno = visitas.filter((visita) => new Date(visita.data).getFullYear() === ano);
 
     const stats = {
         total: visitasAno.length,
-        campus1: visitasAno.filter(v => v.campus === '1').length,
-        campus2: visitasAno.filter(v => v.campus === '2').length,
-        individuais: visitasAno.filter(v => v.tipo_visita === 'individual').length,
-        escolas: visitasAno.filter(v => v.tipo_visita === 'escola').length,
+        campus1: visitasAno.filter((visita) => visita.campus === '1').length,
+        campus2: visitasAno.filter((visita) => visita.campus === '2').length,
+        individuais: visitasAno.filter((visita) => visita.tipo_visita === 'individual').length,
+        escolas: visitasAno.filter((visita) => visita.tipo_visita === 'escola').length,
         porMes: {},
         esteMes: 0
     };
 
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 12; i += 1) {
         stats.porMes[i] = 0;
     }
 
     const mesAtual = new Date().getMonth();
     const anoAtual = new Date().getFullYear();
 
-    visitasAno.forEach(visita => {
+    visitasAno.forEach((visita) => {
         const data = new Date(visita.data);
         const mes = data.getMonth();
-        stats.porMes[mes]++;
+        stats.porMes[mes] += 1;
 
         if (mes === mesAtual && ano === anoAtual) {
-            stats.esteMes++;
+            stats.esteMes += 1;
         }
     });
 
     return stats;
 }
-
 
 function animateValue(id, start, end, duration) {
     const element = document.getElementById(id);
@@ -170,7 +159,7 @@ function criarGrafico(dadosPorMes) {
     if (window.chartVisitas instanceof Chart) {
         window.chartVisitas.destroy();
     }
-    
+
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     const textColor = isDark ? '#e0e0e0' : '#212121';
     const gridColor = isDark ? '#424242' : '#e0e0e0';
@@ -209,8 +198,8 @@ function criarGrafico(dadosPorMes) {
                     padding: 12,
                     displayColors: false,
                     callbacks: {
-                        label: function(context) {
-                            return 'Visitas: ' + context.parsed.y;
+                        label(context) {
+                            return `Visitas: ${context.parsed.y}`;
                         }
                     }
                 }
@@ -252,17 +241,7 @@ function carregarUltimasVisitas(visitas) {
         return;
     }
 
-    tbody.innerHTML = ultimasVisitas.map(visita => `
-        <tr>
-            <td>${formatarData(visita.data)}</td>
-            <td>${visita.horario}</td>
-            <td>${visita.visitante}</td>
-            <td>${getTipoVisitaBadge(visita.tipo_visita)}</td>
-            <td>Campus ${visita.campus}</td>
-            <td>${visita.instrutor}</td>
-            <td>${getBadgeStatus(visita.status)}</td>
-        </tr>
-    `).join('');
+    tbody.replaceChildren(...ultimasVisitas.map(criarLinhaTabelaResumo));
 }
 
 function aplicarFiltros() {
@@ -270,52 +249,47 @@ function aplicarFiltros() {
     announceToScreenReader('Filtros aplicados com sucesso');
 }
 
-// Baixar dashboard como CSV com métricas e distribuição por mês
 async function baixarDashboard() {
     try {
         const anoSelecionado = document.getElementById('filtroAno')?.value || new Date().getFullYear();
         const visitas = await getVisitas();
-        const stats = calcularEstatisticas(visitas, parseInt(anoSelecionado));
-
-        const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+        const stats = calcularEstatisticas(visitas, parseInt(anoSelecionado, 10));
+        const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
         let csv = '';
-        csv += `Métrica,Valor\n`;
+        csv += 'Metrica,Valor\n';
         csv += `Total de Visitas,${stats.total}\n`;
         csv += `Campus 1,${stats.campus1}\n`;
         csv += `Campus 2,${stats.campus2}\n`;
         csv += `Individuais,${stats.individuais}\n`;
         csv += `Escolas,${stats.escolas}\n`;
-        csv += `Visitas Este Mês,${stats.esteMes}\n`;
-        csv += `\nMês,Quantidade\n`;
-        for (let i = 0; i < 12; i++) {
+        csv += `Visitas Este Mes,${stats.esteMes}\n`;
+        csv += '\nMes,Quantidade\n';
+        for (let i = 0; i < 12; i += 1) {
             csv += `${meses[i]},${stats.porMes[i] || 0}\n`;
         }
 
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `dashboard_${anoSelecionado}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `dashboard_${anoSelecionado}.csv`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
         URL.revokeObjectURL(url);
 
         mostrarAlerta('sucesso', 'Download do dashboard iniciado.');
     } catch (error) {
         console.error('Erro ao gerar download do dashboard:', error);
-        mostrarAlerta('erro', 'Não foi possível gerar o download do dashboard.');
+        mostrarAlerta('erro', 'Nao foi possivel gerar o download do dashboard.');
     }
 }
 
 window.baixarDashboard = baixarDashboard;
 
-// ============================================
-// Funções para a página de Agendamento (agendamento.html)
-// ============================================
 if (window.location.pathname.includes('agendamento.html')) {
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', () => {
         const form = document.getElementById('formAgendamento');
         form.addEventListener('submit', salvarAgendamento);
 
@@ -333,13 +307,13 @@ if (window.location.pathname.includes('agendamento.html')) {
     });
 }
 
-async function salvarAgendamento(e) {
-    e.preventDefault();
+async function salvarAgendamento(event) {
+    event.preventDefault();
 
-    const form = e.target;
+    const form = event.target;
     if (!form.checkValidity()) {
         form.classList.add('was-validated');
-        announceToScreenReader('Por favor, preencha todos os campos obrigatórios');
+        announceToScreenReader('Por favor, preencha todos os campos obrigatorios');
         return;
     }
 
@@ -358,17 +332,17 @@ async function salvarAgendamento(e) {
     try {
         if (visitaId) {
             await updateVisita(visitaId, dadosVisita);
-            mostrarAlerta('sucesso', 'Agendamento atualizado com sucesso!');
+            mostrarAlerta('sucesso', 'Agendamento atualizado com sucesso.');
         } else {
             await createVisita(dadosVisita);
-            mostrarAlerta('sucesso', 'Agendamento criado com sucesso!');
+            mostrarAlerta('sucesso', 'Agendamento criado com sucesso.');
         }
 
         setTimeout(() => {
             window.location.href = 'visualizar.html';
         }, 1500);
     } catch (error) {
-        console.error("Erro ao salvar agendamento:", error);
+        console.error('Erro ao salvar agendamento:', error);
         mostrarAlerta('erro', `Erro ao salvar agendamento: ${error.message}`);
     }
 }
@@ -376,11 +350,6 @@ async function salvarAgendamento(e) {
 async function carregarVisitaParaEdicao(id) {
     try {
         const visita = await getVisita(id);
-        if (!visita) {
-            mostrarAlerta('erro', 'Visita não encontrada.');
-            return;
-        }
-
         document.getElementById('visitaId').value = visita.id;
         document.getElementById('visitante').value = visita.visitante;
         document.getElementById('tipoVisita').value = visita.tipo_visita || 'individual';
@@ -390,13 +359,11 @@ async function carregarVisitaParaEdicao(id) {
         document.getElementById('horario').value = visita.horario;
         document.getElementById('status').value = visita.status;
         document.getElementById('observacoes').value = visita.observacoes || '';
-
         document.querySelector('h1').textContent = 'Editar Visita';
-        announceToScreenReader('Modo de edição ativado');
-
+        announceToScreenReader('Modo de edicao ativado');
     } catch (error) {
-        console.error("Erro ao carregar visita para edição:", error);
-        mostrarAlerta('erro', 'Não foi possível carregar os dados da visita.');
+        console.error('Erro ao carregar visita para edicao:', error);
+        mostrarAlerta('erro', 'Nao foi possivel carregar os dados da visita.');
     }
 }
 
@@ -404,36 +371,16 @@ function limparFormulario() {
     document.getElementById('formAgendamento').reset();
     document.getElementById('visitaId').value = '';
     document.getElementById('formAgendamento').classList.remove('was-validated');
-    announceToScreenReader('Formulário limpo');
+    announceToScreenReader('Formulario limpo');
 }
 
 function mostrarAlerta(tipo, mensagem) {
-    // This is a simplified alert. For a real app, use a more robust toast/notification system.
     const alertContainer = document.querySelector('.container');
-    if (!alertContainer) return;
-
-    const alertEl = document.createElement('div');
-    alertEl.className = `alert alert-${tipo === 'sucesso' ? 'success' : 'danger'} alert-dismissible fade show`;
-    alertEl.setAttribute('role', 'alert');
-    alertEl.innerHTML = `
-        ${mensagem}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    `;
-    
-    alertContainer.prepend(alertEl);
-
-    setTimeout(() => {
-        const bsAlert = new bootstrap.Alert(alertEl);
-        bsAlert.close();
-    }, 5000);
+    mostrarAlertaSeguro(alertContainer, tipo, mensagem);
 }
 
-
-// ============================================
-// Funções para a página de Visualização (visualizar.html)
-// ============================================
 if (window.location.pathname.includes('visualizar.html')) {
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', () => {
         carregarAgendamentos();
         setupKeyboardNavigation();
         setupSearchDebounce();
@@ -441,7 +388,7 @@ if (window.location.pathname.includes('visualizar.html')) {
 }
 
 let visitaParaExcluir = null;
-let todasAsVisitas = []; // Cache for filtering
+let todasAsVisitas = [];
 
 async function carregarAgendamentos() {
     const tbody = document.getElementById('tabelaAgendamentos');
@@ -454,8 +401,14 @@ async function carregarAgendamentos() {
         todasAsVisitas = visitas.sort((a, b) => new Date(b.data) - new Date(a.data));
         renderizarTabela(todasAsVisitas);
     } catch (error) {
-        console.error("Erro ao carregar agendamentos:", error);
-        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Erro ao carregar agendamentos: ${error.message}</td></tr>`;
+        console.error('Erro ao carregar agendamentos:', error);
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 8;
+        cell.className = 'text-center text-danger';
+        cell.textContent = `Erro ao carregar agendamentos: ${error.message}`;
+        row.appendChild(cell);
+        tbody.replaceChildren(row);
     }
 }
 
@@ -463,7 +416,7 @@ function renderizarTabela(visitas) {
     const tbody = document.getElementById('tabelaAgendamentos');
     if (!tbody) return;
 
-    document.getElementById('totalAgendamentos').textContent = 
+    document.getElementById('totalAgendamentos').textContent =
         `${visitas.length} ${visitas.length === 1 ? 'agendamento' : 'agendamentos'}`;
 
     if (visitas.length === 0) {
@@ -471,35 +424,8 @@ function renderizarTabela(visitas) {
         return;
     }
 
-    tbody.innerHTML = visitas.map(visita => `
-        <tr>
-            <td>${formatarData(visita.data)}</td>
-            <td>${visita.horario}</td>
-            <td>${visita.visitante}</td>
-            <td>${getTipoVisitaBadge(visita.tipo_visita)}</td>
-            <td>Campus ${visita.campus}</td>
-            <td>${visita.instrutor}</td>
-            <td>${getBadgeStatus(visita.status)}</td>
-            <td class="text-center">
-                <div class="btn-group btn-group-sm" role="group" aria-label="Ações do agendamento">
-                    <button class="btn btn-info" onclick="visualizarDetalhes(${visita.id})" 
-                        title="Ver detalhes" aria-label="Ver detalhes do agendamento de ${visita.visitante}">
-                        <i class="bi bi-eye" aria-hidden="true"></i>
-                    </button>
-                    <button class="btn btn-warning" onclick="editarVisita(${visita.id})" 
-                        title="Editar" aria-label="Editar agendamento de ${visita.visitante}">
-                        <i class="bi bi-pencil" aria-hidden="true"></i>
-                    </button>
-                    <button class="btn btn-danger" onclick="abrirModalExcluir(${visita.id})" 
-                        title="Excluir" aria-label="Excluir agendamento de ${visita.visitante}">
-                        <i class="bi bi-trash" aria-hidden="true"></i>
-                    </button>
-                </div>
-            </td>
-        </tr>
-    `).join('');
+    tbody.replaceChildren(...visitas.map(criarLinhaTabelaCompleta));
 }
-
 
 function filtrarAgendamentos() {
     const filtros = {
@@ -509,11 +435,11 @@ function filtrarAgendamentos() {
         tipoVisita: document.getElementById('filtroTipoVisita').value
     };
 
-    const visitasFiltradas = todasAsVisitas.filter(visita => {
-        const buscaMatch = !filtros.busca ||
-            visita.visitante.toLowerCase().includes(filtros.busca) ||
-            visita.instrutor.toLowerCase().includes(filtros.busca);
-        
+    const visitasFiltradas = todasAsVisitas.filter((visita) => {
+        const buscaMatch = !filtros.busca
+            || visita.visitante.toLowerCase().includes(filtros.busca)
+            || visita.instrutor.toLowerCase().includes(filtros.busca);
+
         const campusMatch = !filtros.campus || visita.campus === filtros.campus;
         const statusMatch = !filtros.status || visita.status === filtros.status;
         const tipoMatch = !filtros.tipoVisita || visita.tipo_visita === filtros.tipoVisita;
@@ -539,28 +465,12 @@ function setupSearchDebounce() {
 async function visualizarDetalhes(id) {
     try {
         const visita = await getVisita(id);
-        if (!visita) return;
-
         const conteudo = document.getElementById('conteudoDetalhes');
-        conteudo.innerHTML = `
-            <div class="row">
-                <div class="col-md-6 mb-3"><strong>Visitante:</strong><br>${visita.visitante}</div>
-                <div class="col-md-6 mb-3"><strong>Tipo:</strong><br>${getTipoVisitaBadge(visita.tipo_visita)}</div>
-                <div class="col-md-6 mb-3"><strong>Campus:</strong><br>Campus ${visita.campus}</div>
-                <div class="col-md-6 mb-3"><strong>Instrutor:</strong><br>${visita.instrutor}</div>
-                <div class="col-md-6 mb-3"><strong>Status:</strong><br>${getBadgeStatus(visita.status)}</div>
-                <div class="col-md-6 mb-3"><strong>Data:</strong><br>${formatarData(visita.data)}</div>
-                <div class="col-md-6 mb-3"><strong>Horário:</strong><br>${visita.horario}</div>
-                ${visita.observacoes ? `<div class="col-md-12 mb-3"><strong>Observações:</strong><br>${visita.observacoes}</div>` : ''}
-            </div>
-        `;
-
-        const modal = new bootstrap.Modal(document.getElementById('modalDetalhes'));
-        modal.show();
-
+        conteudo.replaceChildren(criarConteudoDetalhes(visita));
+        abrirModalPorId('modalDetalhes');
     } catch (error) {
-        console.error("Erro ao buscar detalhes da visita:", error);
-        mostrarAlerta('erro', 'Não foi possível carregar os detalhes da visita.');
+        console.error('Erro ao buscar detalhes da visita:', error);
+        mostrarAlerta('erro', 'Nao foi possivel carregar os detalhes da visita.');
     }
 }
 
@@ -571,67 +481,211 @@ function editarVisita(id) {
 async function abrirModalExcluir(id) {
     try {
         const visita = await getVisita(id);
-        if (!visita) return;
-
         visitaParaExcluir = id;
-        document.getElementById('infoExclusao').textContent = 
+        document.getElementById('infoExclusao').textContent =
             `Visitante: ${visita.visitante} - Data: ${formatarData(visita.data)}`;
-
-        const modal = new bootstrap.Modal(document.getElementById('modalExcluir'));
-        modal.show();
+        abrirModalPorId('modalExcluir');
     } catch (error) {
-        console.error("Erro ao obter dados para exclusão:", error);
-        mostrarAlerta('erro', 'Não foi possível obter os dados para exclusão.');
+        console.error('Erro ao obter dados para exclusao:', error);
+        mostrarAlerta('erro', 'Nao foi possivel obter os dados para exclusao.');
     }
 }
 
 async function confirmarExclusao() {
-    if (visitaParaExcluir) {
-        try {
-            await deleteVisita(visitaParaExcluir);
-            visitaParaExcluir = null;
+    if (!visitaParaExcluir) {
+        return;
+    }
 
-            const modal = bootstrap.Modal.getInstance(document.getElementById('modalExcluir'));
-            modal.hide();
-
-            carregarAgendamentos(); // Recarrega a lista da API
-            announceToScreenReader("Agendamento excluído com sucesso");
-            mostrarAlerta('sucesso', 'Agendamento excluído com sucesso!');
-
-        } catch (error) {
-            console.error("Erro ao excluir agendamento:", error);
-            mostrarAlerta('erro', `Não foi possível excluir o agendamento: ${error.message}`);
-        }
+    try {
+        await deleteVisita(visitaParaExcluir);
+        visitaParaExcluir = null;
+        fecharModalPorId('modalExcluir');
+        carregarAgendamentos();
+        announceToScreenReader('Agendamento excluido com sucesso');
+        mostrarAlerta('sucesso', 'Agendamento excluido com sucesso.');
+    } catch (error) {
+        console.error('Erro ao excluir agendamento:', error);
+        mostrarAlerta('erro', `Nao foi possivel excluir o agendamento: ${error.message}`);
     }
 }
 
-// ============================================
-// Funções auxiliares
-// ============================================
 function formatarData(data) {
     if (!data) return 'N/A';
-    const d = new Date(data);
-    // Adiciona o timezone para corrigir problemas de data off-by-one
-    const timezoneOffset = d.getTimezoneOffset();
-    d.setMinutes(d.getMinutes() + timezoneOffset);
-    return d.toLocaleDateString('pt-BR');
+    const date = new Date(data);
+    const timezoneOffset = date.getTimezoneOffset();
+    date.setMinutes(date.getMinutes() + timezoneOffset);
+    return date.toLocaleDateString('pt-BR');
 }
 
-function getBadgeStatus(status) {
-    const badges = {
-        'agendado': '<span class="badge bg-primary">Agendado</span>',
-        'concluido': '<span class="badge bg-success">Concluído</span>',
-        'cancelado': '<span class="badge bg-danger">Cancelado</span>'
-    };
-    return badges[status] || '<span class="badge bg-secondary">Desconhecido</span>';
+function criarBadgeStatus(status) {
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+
+    if (status === 'agendado') {
+        badge.classList.add('bg-primary');
+        badge.textContent = 'Agendado';
+        return badge;
+    }
+
+    if (status === 'concluido') {
+        badge.classList.add('bg-success');
+        badge.textContent = 'Concluido';
+        return badge;
+    }
+
+    if (status === 'cancelado') {
+        badge.classList.add('bg-danger');
+        badge.textContent = 'Cancelado';
+        return badge;
+    }
+
+    badge.classList.add('bg-secondary');
+    badge.textContent = 'Desconhecido';
+    return badge;
 }
 
-function getTipoVisitaBadge(tipo) {
-    const badges = {
-        'individual': '<span class="badge bg-info"><i class="bi bi-person"></i> Individual</span>',
-        'escola': '<span class="badge bg-warning"><i class="bi bi-building"></i> Escola</span>'
-    };
-    return badges[tipo] || '<span class="badge bg-secondary">Não especificado</span>';
+function criarBadgeTipoVisita(tipo) {
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+
+    if (tipo === 'individual') {
+        badge.classList.add('bg-info');
+        badge.appendChild(criarIcone('bi bi-person'));
+        badge.appendChild(document.createTextNode(' Individual'));
+        return badge;
+    }
+
+    if (tipo === 'escola') {
+        badge.classList.add('bg-warning');
+        badge.appendChild(criarIcone('bi bi-building'));
+        badge.appendChild(document.createTextNode(' Escola'));
+        return badge;
+    }
+
+    badge.classList.add('bg-secondary');
+    badge.textContent = 'Nao especificado';
+    return badge;
+}
+
+function criarIcone(className) {
+    const icon = document.createElement('i');
+    icon.className = className;
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+}
+
+function criarCelulaTexto(valor) {
+    const td = document.createElement('td');
+    td.textContent = valor;
+    return td;
+}
+
+function criarCelulaBadge(badge) {
+    const td = document.createElement('td');
+    td.appendChild(badge);
+    return td;
+}
+
+function criarBotaoAcao({ className, title, ariaLabel, iconClass, onClick }) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.title = title;
+    button.setAttribute('aria-label', ariaLabel);
+    button.addEventListener('click', onClick);
+    button.appendChild(criarIcone(iconClass));
+    return button;
+}
+
+function criarLinhaTabelaResumo(visita) {
+    const tr = document.createElement('tr');
+    tr.append(
+        criarCelulaTexto(formatarData(visita.data)),
+        criarCelulaTexto(visita.horario),
+        criarCelulaTexto(visita.visitante),
+        criarCelulaBadge(criarBadgeTipoVisita(visita.tipo_visita)),
+        criarCelulaTexto(`Campus ${visita.campus}`),
+        criarCelulaTexto(visita.instrutor),
+        criarCelulaBadge(criarBadgeStatus(visita.status))
+    );
+    return tr;
+}
+
+function criarLinhaTabelaCompleta(visita) {
+    const tr = criarLinhaTabelaResumo(visita);
+    const actionCell = document.createElement('td');
+    actionCell.className = 'text-center';
+
+    const group = document.createElement('div');
+    group.className = 'btn-group btn-group-sm';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Acoes do agendamento');
+
+    group.append(
+        criarBotaoAcao({
+            className: 'btn btn-info',
+            title: 'Ver detalhes',
+            ariaLabel: `Ver detalhes do agendamento de ${visita.visitante}`,
+            iconClass: 'bi bi-eye',
+            onClick: () => visualizarDetalhes(visita.id)
+        }),
+        criarBotaoAcao({
+            className: 'btn btn-warning',
+            title: 'Editar',
+            ariaLabel: `Editar agendamento de ${visita.visitante}`,
+            iconClass: 'bi bi-pencil',
+            onClick: () => editarVisita(visita.id)
+        }),
+        criarBotaoAcao({
+            className: 'btn btn-danger',
+            title: 'Excluir',
+            ariaLabel: `Excluir agendamento de ${visita.visitante}`,
+            iconClass: 'bi bi-trash',
+            onClick: () => abrirModalExcluir(visita.id)
+        })
+    );
+
+    actionCell.appendChild(group);
+    tr.appendChild(actionCell);
+    return tr;
+}
+
+function criarColunaDetalhe(rotulo, valor, colClass = 'col-md-6 mb-3') {
+    const col = document.createElement('div');
+    col.className = colClass;
+
+    const strong = document.createElement('strong');
+    strong.textContent = `${rotulo}:`;
+    col.appendChild(strong);
+    col.appendChild(document.createElement('br'));
+
+    if (valor instanceof Node) {
+        col.appendChild(valor);
+    } else {
+        col.appendChild(document.createTextNode(valor));
+    }
+
+    return col;
+}
+
+function criarConteudoDetalhes(visita) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.append(
+        criarColunaDetalhe('Visitante', visita.visitante),
+        criarColunaDetalhe('Tipo', criarBadgeTipoVisita(visita.tipo_visita)),
+        criarColunaDetalhe('Campus', `Campus ${visita.campus}`),
+        criarColunaDetalhe('Instrutor', visita.instrutor),
+        criarColunaDetalhe('Status', criarBadgeStatus(visita.status)),
+        criarColunaDetalhe('Data', formatarData(visita.data)),
+        criarColunaDetalhe('Horario', visita.horario)
+    );
+
+    if (visita.observacoes) {
+        row.appendChild(criarColunaDetalhe('Observacoes', visita.observacoes, 'col-md-12 mb-3'));
+    }
+
+    return row;
 }
 
 function announceToScreenReader(message) {
@@ -645,10 +699,10 @@ function announceToScreenReader(message) {
 }
 
 function setupKeyboardNavigation() {
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
             const modals = document.querySelectorAll('.modal.show');
-            modals.forEach(modal => {
+            modals.forEach((modal) => {
                 const modalInstance = bootstrap.Modal.getInstance(modal);
                 if (modalInstance) modalInstance.hide();
             });
@@ -656,26 +710,24 @@ function setupKeyboardNavigation() {
     });
 }
 
-// Expor funções globalmente para uso nos HTML
 window.aplicarFiltros = aplicarFiltros;
 window.limparFormulario = limparFormulario;
 window.filtrarAgendamentos = filtrarAgendamentos;
 window.visualizarDetalhes = visualizarDetalhes;
 window.editarVisita = editarVisita;
-window.abrirModalExcluir = abrirModalExcluir; // Renomeado para evitar conflito
+window.abrirModalExcluir = abrirModalExcluir;
 window.confirmarExclusao = confirmarExclusao;
 
-// Atualizar gráfico quando o tema mudar
 document.addEventListener('DOMContentLoaded', () => {
     const observer = new MutationObserver(async () => {
         if (window.chartVisitas && (window.location.pathname.includes('index.html') || window.location.pathname.endsWith('/'))) {
             try {
                 const anoSelecionado = document.getElementById('filtroAno')?.value || new Date().getFullYear();
                 const visitas = await getVisitas();
-                const stats = calcularEstatisticas(visitas, parseInt(anoSelecionado));
+                const stats = calcularEstatisticas(visitas, parseInt(anoSelecionado, 10));
                 criarGrafico(stats.porMes);
             } catch (error) {
-                console.error("Erro ao recarregar gráfico:", error);
+                console.error('Erro ao recarregar grafico:', error);
             }
         }
     });

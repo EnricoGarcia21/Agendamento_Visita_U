@@ -1,16 +1,51 @@
-const API_BASE_URL = 'http://localhost:3000/api/visitas';
+const configuredBaseUrl = document.querySelector('meta[name="api-base-url"]')?.content?.trim();
+const API_BASE_URL = configuredBaseUrl || (
+    window.location.protocol.startsWith('http')
+        ? '/api/visitas'
+        : 'http://localhost:3000/api/visitas'
+);
 
-async function fetchAPI(url, options = {}) {
+function getAuthToken() {
+    return sessionStorage.getItem('apiToken');
+}
+
+function buildHeaders(customHeaders = {}) {
     const headers = {
         'Content-Type': 'application/json',
-        ...options.headers,
+        ...customHeaders,
     };
+
+    const token = getAuthToken();
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
+    return headers;
+}
+
+async function tryAuthenticateAndRetry(url, options) {
+    const providedToken = window.prompt('Informe o token de acesso da API.');
+
+    if (!providedToken) {
+        throw new Error('Token de acesso nao informado.');
+    }
+
+    sessionStorage.setItem('apiToken', providedToken.trim());
+    return fetchAPI(url, options, false);
+}
+
+async function fetchAPI(url, options = {}, allowAuthRetry = true) {
+    const headers = buildHeaders(options.headers);
 
     const response = await fetch(url, { ...options, headers });
 
+    if (response.status === 401 && allowAuthRetry) {
+        return tryAuthenticateAndRetry(url, options);
+    }
+
     if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ message: 'Erro desconhecido na API' }));
-        throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+        const errorData = await response.json().catch(() => ({ message: 'Erro desconhecido na API.' }));
+        throw new Error(errorData.message || errorData.error || `HTTP error! status: ${response.status}`);
     }
 
     if (response.status === 204) {

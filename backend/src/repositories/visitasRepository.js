@@ -22,15 +22,23 @@ function criar(visita) {
 }
 
 function listar() {
-  return db.query('SELECT * FROM visitas ORDER BY data DESC');
+  return db.query(`
+    SELECT id, visitante, tipo_visita, campus, instrutor, data, horario, status, observacoes
+    FROM visitas
+    ORDER BY data DESC, horario DESC
+  `);
 }
 
 function excluir(id) {
-  return db.query('DELETE FROM visitas WHERE id = $1', [id]);
+  return db.query('DELETE FROM visitas WHERE id = $1 RETURNING id', [id]);
 }
 
 function buscarPorId(id) {
-  return db.query('SELECT * FROM visitas WHERE id = $1', [id]);
+  return db.query(`
+    SELECT id, visitante, tipo_visita, campus, instrutor, data, horario, status, observacoes
+    FROM visitas
+    WHERE id = $1
+  `, [id]);
 }
 
 function atualizar(id, visita) {
@@ -45,6 +53,7 @@ function atualizar(id, visita) {
       status = $7,
       observacoes = $8
     WHERE id = $9
+    RETURNING id
   `;
 
   const valores = [
