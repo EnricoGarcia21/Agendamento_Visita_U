@@ -5,8 +5,10 @@ const API_BASE_URL = configuredBaseUrl || (
         : 'http://localhost:3000/api/visitas'
 );
 
+let apiToken = '';
+
 function getAuthToken() {
-    return sessionStorage.getItem('apiToken');
+    return apiToken;
 }
 
 function buildHeaders(customHeaders = {}) {
@@ -30,7 +32,7 @@ async function tryAuthenticateAndRetry(url, options) {
         throw new Error('Token de acesso nao informado.');
     }
 
-    sessionStorage.setItem('apiToken', providedToken.trim());
+    apiToken = providedToken.trim();
     return fetchAPI(url, options, false);
 }
 

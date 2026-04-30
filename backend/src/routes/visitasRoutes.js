@@ -20,6 +20,14 @@ const idValidator = param('id')
   .withMessage('id precisa ser um numero inteiro positivo')
   .toInt();
 
+function isTodayOrFuture(value) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const visitDate = new Date(`${value}T00:00:00`);
+  return visitDate >= today;
+}
+
 const visitaValidators = [
   body('visitante')
     .trim()
@@ -37,7 +45,10 @@ const visitaValidators = [
     .withMessage('instrutor deve ter entre 3 e 120 caracteres'),
   body('data')
     .isISO8601({ strict: true, strictSeparator: true })
-    .withMessage('data invalida'),
+    .withMessage('data invalida')
+    .bail()
+    .custom(isTodayOrFuture)
+    .withMessage('data nao pode ser anterior a hoje'),
   body('horario')
     .matches(/^([01]\d|2[0-3]):[0-5]\d$/)
     .withMessage('horario invalido'),

@@ -17,6 +17,10 @@ if (isProduction && allowedOrigins.length === 0) {
   throw new Error('Defina FRONTEND_URLS para iniciar a aplicacao em producao.');
 }
 
+if (!isProduction && process.env.REQUIRE_CONFIGURED_CORS === 'true' && allowedOrigins.length === 0) {
+  throw new Error('Defina FRONTEND_URLS quando REQUIRE_CONFIGURED_CORS=true.');
+}
+
 app.disable('x-powered-by');
 app.set('trust proxy', isProduction ? 1 : 0);
 
